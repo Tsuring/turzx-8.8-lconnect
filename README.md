@@ -8,6 +8,8 @@ Use a TURZX 8.8-inch USB display through the **Universal Screen 8.8 Inch** featu
 
 ## Verified compatibility
 
+The table describes the published v0.2.0 package. The current source also supports the reviewed L-Connect 3 **2.2.1** build with lcd207 **1.4.0.184** on Windows x64. Build from source for that combination. The service now [checks the OpenRGB layout](docs/PATCH_DESIGN.md#openrgb-rescan-validation) before reusing cached LED counts.
+
 | Component | Verified version or mode |
 | --- | --- |
 | L-Connect 3 | 2.1.29.0, Windows x64 |
@@ -25,7 +27,7 @@ The secondary-screen USB display mode is not the target of this loader. Other di
 - OpenRGB detected four RAM modules, the GPU, and motherboard. All ten entries in L-Connect's combined list were available, and configured lighting applied successfully.
 - Original vendor file hashes remained unchanged, and the TURZX monitor process stayed stopped.
 
-These results were verified on 2026-11-10. An actual future L-Connect update has not yet been tested.
+These results describe the v0.2.0 validation on 2026-11-10. The later 2.2.1 checks are documented separately.
 
 ## Download contents
 

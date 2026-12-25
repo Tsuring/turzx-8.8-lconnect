@@ -85,9 +85,19 @@ The implemented bootstrap has no third-party dependencies. It preserves the veri
 4EC87B42798662F95B3049315A4688139389C133F5CA4FEE0D2150F0089C77DF
 ```
 
+The reviewed 2.2.1 build exposes USB identifiers as `UInt16` properties. The loader also accepts its initializer fingerprint `84919856785F81B22380D407B05B27557ED3702BB29B04EBD84AA9CFE899A139`. The earlier build uses integer fields. Both paths verify the vendor ID, product ID and reverse lookup.
+
 The loader refuses already patched vendor inputs. On failure it removes its hooks, attempts each registry reset independently, and checks that no owned hooks remain. Bootstrap resolver handlers are detached on failure. An incomplete rollback is treated as unsafe startup.
 
 The protected runtime directory contains our DLLs and restored NuGet dependencies. Our bootstrap DLL also resides beside the two executables, whose application configurations select the custom manager. No vendor binary, device firmware, USB descriptor, or system-wide startup variable is changed by the runtime loader. Local startup/update maintenance validates payload hashes and repairs only our bootstrap and the two startup configurations. It waits for an update to settle and leaves unsupported vendor versions unpatched.
+
+## OpenRGB rescan validation
+
+The service installs the rescan guard only when both its executable and the SDK bridge match the hashes in `RescanGuard.cs`. Before restoring LED counts, the guard compares live controllers and motherboard zones with the cached layout. If a controller disappears, its identity changes or the SDK reports a topology change, the guard discards the stale list so the next lookup can rebuild it. Saved profiles stay intact.
+
+Each reply has a 1.5-second read budget, including fragmented packets and notifications. The layout inspection limits reads to 2.6 seconds overall. A failed read closes the affected connection so a late reply cannot be mistaken for the next one.
+
+The 2.2.1 test host accepts `rescan <fixture>` with eight Base64-encoded OpenRGB controller responses, one per line in SDK order, with a motherboard last. Use a private fixture from the tested layout. A loopback server exercises unchanged, removed and swapped devices, a topology notification, a truncated packet and a silent peer. The loader and rollback checks also passed on the earlier build.
 
 ## Runtime loader validation
 

@@ -13,6 +13,13 @@ namespace Turzx.LConnect.Runtime
     public static class RuntimeSafety
     {
         public const string ApprovedFingerprint = "4EC87B42798662F95B3049315A4688139389C133F5CA4FEE0D2150F0089C77DF";
+        // 2.2.1 builds the same data-only registries using UInt16 USB ID properties.
+        private const string Fingerprint221 = "84919856785F81B22380D407B05B27557ED3702BB29B04EBD84AA9CFE899A139";
+
+        public static bool IsApproved(string fingerprint)
+        {
+            return fingerprint == ApprovedFingerprint || fingerprint == Fingerprint221;
+        }
 
         // Replaying an initializer is allowed only for the verified data-only graph.
         public static string Fingerprint(string directory)

@@ -31,6 +31,8 @@ namespace Turzx.LConnect.Runtime.TestHost
             {
                 if (args.Length == 2 && args[0] == "safety")
                 { Console.WriteLine(RuntimeSafety.Fingerprint(args[1])); return 0; }
+                if (args.Length == 2 && args[0] == "rescan")
+                { RescanTests.Run(args[1]); return 0; }
                 if (args.Length == 1 && args[0] == "validate")
                 {
                     if (AppDomain.CurrentDomain.SetupInformation.TargetFrameworkName != ".NETFramework,Version=v4.8")
@@ -61,7 +63,8 @@ namespace Turzx.LConnect.Runtime.TestHost
                         var known = core.GetType("LConnectCore.Devices.KnownDevices", true);
                         var method = known.GetMethod("GetDeviceID");
                         var id = method.Invoke(null, new[] { Enum.ToObject(method.GetParameters()[0].ParameterType, 17043456) });
-                        if (Convert.ToInt32(id.GetType().GetField("ProductID").GetValue(id)) != 0xA088) throw new InvalidOperationException("Core registry rollback failed.");
+                        var pid = id.GetType().GetField("ProductID")?.GetValue(id) ?? id.GetType().GetProperty("ProductID")?.GetValue(id);
+                        if (Convert.ToInt32(pid) != 0xA088) throw new InvalidOperationException("Core registry rollback failed.");
                     }
                     if (sdk != null && Convert.ToInt32(sdk.GetType("lcd207.WinUsbLed", true).GetField("LCD_88inchPid").GetValue(null)) != 0xA088)
                         throw new InvalidOperationException("SDK initializer rollback failed.");

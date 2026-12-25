@@ -61,7 +61,7 @@ namespace Turzx.LConnect.Runtime
                     if (!rgb.Compatible) throw new InvalidDataException("OpenRGB guard: " + rgb.Reason);
                     if (plan.Files.Any(f => f.State != "Native") || rgb.State != "Native") throw new InvalidDataException("Restore original vendor files before enabling the memory-only loader.");
                     string safety = RuntimeSafety.Fingerprint(installation);
-                    if (!String.Equals(safety, RuntimeSafety.ApprovedFingerprint, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Data-initializer safety fingerprint changed: " + safety);
+                    if (!RuntimeSafety.IsApproved(safety)) throw new InvalidDataException("Data-initializer safety fingerprint changed: " + safety);
 
                     dependencyResolver = delegate(object sender, ResolveEventArgs args)
                     {
@@ -101,6 +101,17 @@ namespace Turzx.LConnect.Runtime
                         if (sensor == null || sensor.ReturnType.FullName != "System.Drawing.Bitmap") throw new MissingMethodException("Verified sensor-frame method is missing.");
                         patchedMethods.Add(sensor);
                         harmony.Patch(sensor, postfix: Hook("ObserveSensorFrame"));
+                        // Earlier releases use a different SDK bridge. Keep their display-only path intact.
+                        if (Hash(servicePath) == RescanGuard.ServiceHash)
+                        {
+                            string bridge = Path.Combine(installation, "lianli.slv3.dll");
+                            if (File.Exists(bridge) && Hash(bridge) == RescanGuard.BridgeHash)
+                            {
+                                RescanGuard.Install(LoadExact(bridge), harmony, patchedMethods, Log);
+                                Log("OpenRgbRescanGuardInstalled");
+                            }
+                            else Log("OpenRgbRescanGuardSkipped unknown bridge");
+                        }
                     }
                     // These verified initializers contain only static data construction. Harmony may
                     // initialize the original types while inspecting them; replay both after patching.
@@ -117,8 +128,8 @@ namespace Turzx.LConnect.Runtime
                     MethodInfo getId = known.GetMethod("GetDeviceID", BindingFlags.Public | BindingFlags.Static);
                     object controller = Enum.ToObject(getId.GetParameters()[0].ParameterType, 17043456);
                     object id = getId.Invoke(null, new[] { controller });
-                    if (id == null || Convert.ToInt32(usb.GetField("VendorID").GetValue(id)) != 0x1CBE) throw new InvalidOperationException("Core VID verification failed.");
-                    CorePid = Convert.ToInt32(usb.GetField("ProductID").GetValue(id));
+                    if (id == null || ReadUsbId(usb, id, "VendorID") != 0x1CBE) throw new InvalidOperationException("Core VID verification failed.");
+                    CorePid = ReadUsbId(usb, id, "ProductID");
                     object reverse = known.GetMethod("GetControllerTypeID", BindingFlags.Public | BindingFlags.Static).Invoke(null, new[] { id });
                     SdkPid = Convert.ToInt32(led.GetField("LCD_88inchPid", BindingFlags.Public | BindingFlags.Static).GetValue(null));
                     if (CorePid != 0x0088 || SdkPid != 0x0088 || Convert.ToInt32(reverse) != 17043456)
@@ -159,12 +170,23 @@ namespace Turzx.LConnect.Runtime
             }
         }
 
+        private static int ReadUsbId(Type usb, object id, string name)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            var field = usb.GetField(name, flags);
+            if (field != null && field.FieldType == typeof(int)) return (int)field.GetValue(id);
+            var property = usb.GetProperty(name, flags);
+            if (property != null && property.PropertyType == typeof(ushort) && property.GetGetMethod() != null)
+                return (ushort)property.GetValue(id);
+            throw new MissingMemberException(usb.FullName, name);
+        }
+
         private static HarmonyMethod Hook(string name) { return new HarmonyMethod(typeof(RuntimeEntryPoint).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)); }
         private static bool Owned(MethodBase method) { var info = Harmony.GetPatchInfo(method); return info != null && info.Owners.Contains(Owner); }
         private static Assembly LoadExact(string path)
         {
             path = Path.GetFullPath(path);
-            var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => !a.IsDynamic &&
+            var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => !a.IsDynamic && !String.IsNullOrEmpty(a.Location) &&
                 Path.GetFullPath(a.Location).Equals(path, StringComparison.OrdinalIgnoreCase)) ?? Assembly.LoadFrom(path);
             if (!Path.GetFullPath(assembly.Location).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("An assembly with the same identity was loaded from another location.");
             return assembly;
